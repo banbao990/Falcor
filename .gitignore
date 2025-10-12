@@ -31,3 +31,6 @@
 *.tlog
 *.bak
 *.swp
+
+slangdconfig.json
+logs/

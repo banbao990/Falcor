@@ -1,1 +1,1 @@
-conda activate falcor-pytorch && cd build\windows-vs2022\bin\Release && setpath.bat && cd ..\..\
+conda activate falcor-pytorch && cd build\windows-vs2022\bin\Release && setpath.bat && cd ..\..\..\..\ && python Scripts/prepare.py
