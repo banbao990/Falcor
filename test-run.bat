@@ -1,5 +1,5 @@
-@REM set "mode=Release"
-set "mode=Debug"
+set "mode=Release"
+@REM set "mode=Debug"
 
 set "exe=build\windows-vs2022\bin\%mode%\Mogwai.exe"
 
