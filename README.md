@@ -1,5 +1,9 @@
 ![](docs/images/teaser.png)
 
+# ReSTIR PT
+
+We ported the code from Falcor 4.4 to Falcor 8.0. See [ReSTIR-PT](./ResTIR-PT.md) for details.
+
 # Falcor
 
 Falcor is a real-time rendering framework supporting DirectX 12 and Vulkan. It aims to improve productivity of research and prototype projects.

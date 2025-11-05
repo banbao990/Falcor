@@ -47,10 +47,7 @@ float3 computeShiftedIntegrand(
         usePrev,
         temporalUpdateForDynamicScene
     );
-    if (PathSamplingMode(kPathSamplingMode) == PathSamplingMode::PathReuse) // for precomputing MIS weights
-    {
-        dstJacobian = tempReservoir.cachedJacobian[0];
-    }
+
     return res;
 }
 
@@ -581,37 +578,17 @@ bool shiftAndMergeReservoir(
         temporalUpdateForDynamicScene
     );
 
-    if (PathSamplingMode(kPathSamplingMode) == PathSamplingMode::PathReuse)
+    bool selected = dstReservoir.merge(dstIntegrand, dstJacobian, tempPathReservoir, sg, misWeight, forceMerge);
+
+    if (forceMerge)
     {
-        dstReservoir.F = dstIntegrand;
-        dstReservoir.pathFlags = tempPathReservoir.pathFlags;
-        dstReservoir.rcRandomSeed = tempPathReservoir.rcRandomSeed;
-        dstReservoir.initRandomSeed = tempPathReservoir.initRandomSeed;
-        dstReservoir.cachedJacobian = tempPathReservoir.cachedJacobian;
-        dstReservoir.lightPdf = tempPathReservoir.lightPdf;
-        dstReservoir.rcVertexWi[0] = tempPathReservoir.rcVertexWi[0];
-        dstReservoir.rcVertexHit = tempPathReservoir.rcVertexHit;
-        dstReservoir.rcVertexIrradiance[0] = tempPathReservoir.rcVertexIrradiance[0];
-        dstReservoir.rcVertexWi[1] = tempPathReservoir.rcVertexWi[1];
-        dstReservoir.rcVertexIrradiance[1] = tempPathReservoir.rcVertexIrradiance[1];
-        dstReservoir.weight = tempPathReservoir.weight;
-
-        return any(dstReservoir.F > 0);
+        if (!selected)
+            dstReservoir.F = 0.f;
+        dstReservoir.M = srcReservoir.M;
+        dstReservoir.weight = srcReservoir.weight;
     }
-    else
-    {
-        bool selected = dstReservoir.merge(dstIntegrand, dstJacobian, tempPathReservoir, sg, misWeight, forceMerge);
 
-        if (forceMerge)
-        {
-            if (!selected)
-                dstReservoir.F = 0.f;
-            dstReservoir.M = srcReservoir.M;
-            dstReservoir.weight = srcReservoir.weight;
-        }
-
-        return selected;
-    }
+    return selected;
 }
 
 bool mergeReservoirNoResampling(

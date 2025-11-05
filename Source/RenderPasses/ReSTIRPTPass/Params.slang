@@ -115,8 +115,7 @@ enum class PathSamplingMode
 #endif
 {
     ReSTIR = 0,
-    PathReuse = 1,
-    PathTracing = 2
+    PathTracing = 1
 };
 
 enum class PathReusePattern

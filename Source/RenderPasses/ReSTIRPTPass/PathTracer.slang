@@ -728,8 +728,7 @@ struct PathTracer
 
         float u = sampleNext1D(sg);
 
-        [unroll]
-        for (lightType = 0; lightType < 3; ++lightType)
+        [unroll] for (lightType = 0; lightType < 3; ++lightType)
         {
             if (u < p[lightType])
             {
@@ -2015,17 +2014,8 @@ struct PathTracer
                 L += path.LDeltaDirect;
 
             if (PathSamplingMode(kPathSamplingMode) == PathSamplingMode::PathTracing)
-                L += path.L;
-            else if (PathSamplingMode(kPathSamplingMode) == PathSamplingMode::PathReuse)
             {
-                path.pathReservoir.weight = 1.f;
-                if (isLastRound)
-                {
-                    float3 color = path.pathReservoir.F + path.pathReservoir.cachedJacobian;
-                    if (any(isinf(color) || isnan(color)))
-                        color = 0.f;
-                    L += color;
-                }
+                L += path.L;
             }
             else
             {

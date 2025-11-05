@@ -140,7 +140,6 @@ const Gui::DropdownList kLODModeList = {{(uint32_t)TexLODMode::Mip0, "Mip0"}, {(
 
 const Gui::DropdownList kPathSamplingModeList = {
     {(uint32_t)PathSamplingMode::ReSTIR, "ReSTIR PT"},
-    {(uint32_t)PathSamplingMode::PathReuse, "Bekaert-style Path Reuse"},
     {(uint32_t)PathSamplingMode::PathTracing, "Path Tracing"}
 };
 
@@ -236,7 +235,6 @@ void ReSTIRPTPass::registerBindings(pybind11::module& m)
 
     pybind11::enum_<PathSamplingMode> pathSamplingMode(m, "PathSamplingMode");
     pathSamplingMode.value("ReSTIR", PathSamplingMode::ReSTIR);
-    pathSamplingMode.value("PathReuse", PathSamplingMode::PathReuse);
     pathSamplingMode.value("PathTracing", PathSamplingMode::PathTracing);
 
     pybind11::enum_<SpatialReusePattern> spatialReusePattern(m, "SpatialReusePattern");
@@ -794,11 +792,7 @@ void ReSTIRPTPass::execute(RenderContext* pRenderContext, const RenderData& rend
     bool skipTemporalReuse = mReservoirFrameCount == 0;
     if (mStaticParams.pathSamplingMode != PathSamplingMode::ReSTIR)
         mStaticParams.candidateSamples = 1;
-    if (mStaticParams.pathSamplingMode == PathSamplingMode::PathReuse)
-    {
-        mStaticParams.shiftStrategy = ShiftMapping::Reconnection;
-        mEnableSpatialReuse = true;
-    }
+
     if (mStaticParams.shiftStrategy == ShiftMapping::Hybrid)
     {
         // the ray tracing pass happens before spatial/temporal reuse,
@@ -859,10 +853,6 @@ void ReSTIRPTPass::execute(RenderContext* pRenderContext, const RenderData& rend
                     // a separate pass to trace rays for hybrid shift/random number replay
                     PathReusePass(pRenderContext, restir_i, renderData, true, 0, !mEnableSpatialReuse);
                 }
-            }
-            else if (mStaticParams.pathSamplingMode == PathSamplingMode::PathReuse)
-            {
-                PathReusePass(pRenderContext, restir_i, renderData, false, -1, false);
             }
 
             if (mEnableSpatialReuse)
@@ -966,25 +956,6 @@ bool ReSTIRPTPass::renderRenderingUI(Gui::Widgets& widget)
     bool pathSamplingModeChanged =
         widget.dropdown("Path Sampling Mode", kPathSamplingModeList, reinterpret_cast<uint32_t&>(mStaticParams.pathSamplingMode));
 
-    if (pathSamplingModeChanged && mStaticParams.pathSamplingMode == PathSamplingMode::PathReuse)
-    {
-        mStaticParams.pathSamplingMode = PathSamplingMode::PathTracing;
-        logWarning("Path Reuse mode is not supported yet. Reverting to Path Tracing mode.");
-    }
-
-    if (pathSamplingModeChanged)
-    {
-        if (mStaticParams.pathSamplingMode == PathSamplingMode::PathReuse)
-        {
-            mStaticParams.shiftStrategy = ShiftMapping::Reconnection;
-        }
-        else
-        {
-            // ReSTIR or PT's default setting
-            // mStaticParams.separatePathBSDF = true;
-        }
-    }
-
     if (widget.group("Path Reuse Controls", true))
     {
         dirty |= pathSamplingModeChanged;
@@ -1045,12 +1016,7 @@ bool ReSTIRPTPass::renderRenderingUI(Gui::Widgets& widget)
             dirty |= widget.checkbox("Temporal Reuse", mEnableTemporalReuse);
         }
 
-        if (mStaticParams.pathSamplingMode == PathSamplingMode::PathReuse)
-        {
-            dirty |=
-                widget.dropdown("Bekaert-Style Path Reuse Pattern", kPathReusePatternList, reinterpret_cast<uint32_t&>(mPathReusePattern));
-        }
-        else if (mStaticParams.pathSamplingMode == PathSamplingMode::ReSTIR && mEnableSpatialReuse)
+        if (mStaticParams.pathSamplingMode == PathSamplingMode::ReSTIR && mEnableSpatialReuse)
         {
             if (widget.group("Spatial reuse controls", true))
             {
@@ -1373,10 +1339,7 @@ void ReSTIRPTPass::prepareResources(RenderContext* pRenderContext, const RenderD
         uint32_t pathTreeReservoirSize = 128;
 
         if (mpOutputReservoirs &&
-            (mStaticParams.pathSamplingMode == PathSamplingMode::PathReuse &&
-                 mpOutputReservoirs->getStructSize() != pathTreeReservoirSize ||
-             mStaticParams.pathSamplingMode != PathSamplingMode::PathReuse && mpOutputReservoirs->getStructSize() != baseReservoirSize ||
-             mpTemporalReservoirs.size() != mStaticParams.samplesPerPixel && mStaticParams.pathSamplingMode != PathSamplingMode::PathReuse))
+            (mpOutputReservoirs->getStructSize() != baseReservoirSize || mpTemporalReservoirs.size() != mStaticParams.samplesPerPixel))
         {
             mpOutputReservoirs = mpDevice->createStructuredBuffer(
                 var["outputReservoirs"],
@@ -1388,40 +1351,20 @@ void ReSTIRPTPass::prepareResources(RenderContext* pRenderContext, const RenderD
             );
             // printf("reservoir size: %d\n", mpOutputReservoirs->getElementSize());
 
-            if (mStaticParams.pathSamplingMode != PathSamplingMode::PathReuse)
-            {
-                mpTemporalReservoirs.resize(mStaticParams.samplesPerPixel);
-                for (uint32_t i = 0; i < mStaticParams.samplesPerPixel; i++)
-                    mpTemporalReservoirs[i] = mpDevice->createStructuredBuffer(
-                        var["outputReservoirs"],
-                        reservoirCount,
-                        ResourceBindFlags::ShaderResource | ResourceBindFlags::UnorderedAccess,
-                        MemoryType::DeviceLocal,
-                        nullptr,
-                        false
-                    );
-            }
-            mVarsChanged = true;
-        }
-
-        if (mStaticParams.pathSamplingMode == PathSamplingMode::PathReuse)
-        {
-            if (!mPathReuseMISWeightBuffer)
-            {
-                mPathReuseMISWeightBuffer = mpDevice->createStructuredBuffer(
-                    var["misWeightBuffer"],
+            mpTemporalReservoirs.resize(mStaticParams.samplesPerPixel);
+            for (uint32_t i = 0; i < mStaticParams.samplesPerPixel; i++)
+                mpTemporalReservoirs[i] = mpDevice->createStructuredBuffer(
+                    var["outputReservoirs"],
                     reservoirCount,
                     ResourceBindFlags::ShaderResource | ResourceBindFlags::UnorderedAccess,
                     MemoryType::DeviceLocal,
                     nullptr,
                     false
                 );
-                mVarsChanged = true;
-            }
-            mpTemporalReservoirs.clear();
+            mVarsChanged = true;
         }
-        else
-            mPathReuseMISWeightBuffer = nullptr;
+
+        mPathReuseMISWeightBuffer = nullptr;
 
         // Allocate path buffers.
         if (!mpOutputReservoirs || reservoirCount != mpOutputReservoirs->getElementCount())
@@ -1436,30 +1379,17 @@ void ReSTIRPTPass::prepareResources(RenderContext* pRenderContext, const RenderD
             );
             // printf("reservoir size: %d\n", mpOutputReservoirs->getElementSize());
 
-            if (mStaticParams.pathSamplingMode == PathSamplingMode::PathReuse)
-            {
-                mPathReuseMISWeightBuffer = mpDevice->createStructuredBuffer(
-                    var["misWeightBuffer"],
+            mpTemporalReservoirs.resize(mStaticParams.samplesPerPixel);
+            for (uint32_t i = 0; i < mStaticParams.samplesPerPixel; i++)
+                mpTemporalReservoirs[i] = mpDevice->createStructuredBuffer(
+                    var["outputReservoirs"],
                     reservoirCount,
                     ResourceBindFlags::ShaderResource | ResourceBindFlags::UnorderedAccess,
                     MemoryType::DeviceLocal,
                     nullptr,
                     false
                 );
-            }
-            else
-            {
-                mpTemporalReservoirs.resize(mStaticParams.samplesPerPixel);
-                for (uint32_t i = 0; i < mStaticParams.samplesPerPixel; i++)
-                    mpTemporalReservoirs[i] = mpDevice->createStructuredBuffer(
-                        var["outputReservoirs"],
-                        reservoirCount,
-                        ResourceBindFlags::ShaderResource | ResourceBindFlags::UnorderedAccess,
-                        MemoryType::DeviceLocal,
-                        nullptr,
-                        false
-                    );
-            }
+
             mVarsChanged = true;
         }
     }
@@ -1908,14 +1838,7 @@ void ReSTIRPTPass::PathReusePass(
 
     var["outputReservoirs"] = spatialRoundId % 2 == 1 ? mpTemporalReservoirs[restir_i] : mpOutputReservoirs;
 
-    if (mStaticParams.pathSamplingMode == PathSamplingMode::PathReuse)
-    {
-        var["nRooksPattern"] = mNRooksPatternBuffer;
-    }
-
-    if (mStaticParams.pathSamplingMode == PathSamplingMode::PathReuse)
-        var["misWeightBuffer"] = mPathReuseMISWeightBuffer;
-    else if (!isPathReuseMISWeightComputation)
+    if (!isPathReuseMISWeightComputation)
         var["temporalReservoirs"] = spatialRoundId % 2 == 0 ? mpTemporalReservoirs[restir_i] : mpOutputReservoirs;
     var["reconnectionDataBuffer"] = mReconnectionDataBuffer;
 
@@ -1934,8 +1857,7 @@ void ReSTIRPTPass::PathReusePass(
     }
     else
     {
-        var["gSpatialReusePattern"] =
-            mStaticParams.pathSamplingMode == PathSamplingMode::PathReuse ? (uint32_t)mPathReusePattern : (uint32_t)mSpatialReusePattern;
+        var["gSpatialReusePattern"] = (uint32_t)mSpatialReusePattern;
 
         if (!isPathReuseMISWeightComputation)
         {
@@ -1962,7 +1884,7 @@ void ReSTIRPTPass::PathReusePass(
         var["directLighting"] = renderData.getTexture(kInputDirectLighting);
         var["useDirectLighting"] = mUseDirectLighting;
     }
-    var["gIsLastRound"] = mStaticParams.pathSamplingMode == PathSamplingMode::PathReuse || isLastRound;
+    var["gIsLastRound"] = isLastRound;
 
     mpScene->bindShaderData(pass->getRootVar()["gScene"]);
     pass->getRootVar()["gPathTracer"] = mpPathTracerBlock;
@@ -2008,11 +1930,6 @@ void ReSTIRPTPass::PathRetracePass(
     setShaderData(var, renderData, false, false);
     var["outputReservoirs"] = spatialRoundId % 2 == 1 ? mpTemporalReservoirs[restir_i] : mpOutputReservoirs;
 
-    if (mStaticParams.pathSamplingMode == PathSamplingMode::PathReuse)
-    {
-        var["nRooksPattern"] = mNRooksPatternBuffer;
-    }
-
     var["temporalReservoirs"] = spatialRoundId % 2 == 0 ? mpTemporalReservoirs[restir_i] : mpOutputReservoirs;
     var["reconnectionDataBuffer"] = mReconnectionDataBuffer;
     var["gNumSpatialRounds"] = mNumSpatialRounds;
@@ -2035,8 +1952,7 @@ void ReSTIRPTPass::PathRetracePass(
         var["gGatherRadius"] = mSpatialReuseRadius;
         var["gNeighborCount"] = mSpatialNeighborCount;
         var["gSmallWindowRadius"] = mSmallWindowRestirWindowRadius;
-        var["gSpatialReusePattern"] =
-            mStaticParams.pathSamplingMode == PathSamplingMode::PathReuse ? (uint32_t)mPathReusePattern : (uint32_t)mSpatialReusePattern;
+        var["gSpatialReusePattern"] = (uint32_t)mSpatialReusePattern;
         var["gFeatureBasedRejection"] = mFeatureBasedRejection;
     }
 
@@ -2106,8 +2022,6 @@ DefineList ReSTIRPTPass::StaticParams::getDefines(const ReSTIRPTPass& owner) con
     defines.add("TEMPORAL_RESTIR_MIS_KIND", std::to_string((uint32_t)temporalMisKind));
 
     defines.add("TEMPORAL_UPDATE_FOR_DYNAMIC_SCENE", temporalUpdateForDynamicScene ? "1" : "0");
-
-    defines.add("BPR", pathSamplingMode == PathSamplingMode::PathReuse ? "1" : "0");
 
     defines.add("RCDATA_PATH_NUM", rcDataOfflineMode ? "12" : "6");
     defines.add("RCDATA_PAD_SIZE", rcDataOfflineMode ? "2" : "1");

@@ -99,19 +99,14 @@ struct PathReusePass
 
     int getNeighborCount()
     {
-        if (PathSamplingMode(kPathSamplingMode) == PathSamplingMode::PathReuse)
-            return 16; // include self
+        if (SpatialReusePattern(gSpatialReusePattern) == SpatialReusePattern::Default)
+        {
+            return gNeighborCount; // does not include self
+        }
         else
         {
-            if (SpatialReusePattern(gSpatialReusePattern) == SpatialReusePattern::Default)
-            {
-                return gNeighborCount; // does not include self
-            }
-            else
-            {
-                int smallWindowDiameter = 2 * gSmallWindowRadius + 1;
-                return smallWindowDiameter * smallWindowDiameter; // count self, but not use self as neighbor
-            }
+            int smallWindowDiameter = 2 * gSmallWindowRadius + 1;
+            return smallWindowDiameter * smallWindowDiameter; // count self, but not use self as neighbor
         }
     }
 
@@ -175,9 +170,8 @@ struct PathReusePass
         if (!isValidPackedHitInfo(centralPrimaryHitPacked))
             return;
 
-        if (PathSamplingMode(kPathSamplingMode) == PathSamplingMode::PathReuse ||
-            (ReSTIRMISKind(kSpatialReSTIRMISKind) == ReSTIRMISKind::Talbot ||
-             ReSTIRMISKind(kSpatialReSTIRMISKind) == ReSTIRMISKind::Pairwise))
+        if (ReSTIRMISKind(kSpatialReSTIRMISKind) == ReSTIRMISKind::Talbot ||
+            ReSTIRMISKind(kSpatialReSTIRMISKind) == ReSTIRMISKind::Pairwise)
         {
             dstReservoir.init();
         }
@@ -586,8 +580,7 @@ struct PathReusePass
         if (isnan(dstReservoir.weight) || isinf(dstReservoir.weight))
             dstReservoir.weight = 0.f;
 
-        if (PathSamplingMode(kPathSamplingMode) != PathSamplingMode::PathReuse)
-            temporalReservoirs[centralOffset] = dstReservoir;
+        temporalReservoirs[centralOffset] = dstReservoir;
 
         if (any(isnan(color) || isinf(color) || color < 0.f))
             color = 0.f;
@@ -728,8 +721,4 @@ cbuffer CB
     PathReusePass gPathReusePass;
 }
 
-[numthreads(16, 16, 1)]
-void main(uint3 dispatchThreadId: SV_DispatchThreadID)
-{
-    gPathReusePass.execute(dispatchThreadId.xy);
-}
+[numthreads(16, 16, 1)] void main(uint3 dispatchThreadId : SV_DispatchThreadID) { gPathReusePass.execute(dispatchThreadId.xy); }
