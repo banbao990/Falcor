@@ -3,6 +3,24 @@ add_plugin(ReSTIRPTPass)
 target_sources(ReSTIRPTPass PRIVATE
     ReSTIRPTPass.cpp
     ReSTIRPTPass.h
+
+    ComputePathReuseMISWeights.cs.slang
+    GeneratePaths.cs.slang
+    LoadShadingData.slang
+    NRDHelpers.slang
+    Params.slang
+    PathBuilder.slang
+    PathReservoir.slang
+    PathState.slang
+    PathTracer.slang
+    ReflectTypes.cs.slang
+    Shift.slang
+    SpatialPathRetrace.cs.slang
+    SpatialReuse.cs.slang
+    StaticParams.slang
+    TemporalPathRetrace.cs.slang
+    TemporalReuse.cs.slang
+    TracePass.cs.slang
 )
 target_copy_shaders(ReSTIRPTPass RenderPasses/ReSTIRPTPass)
 

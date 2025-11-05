@@ -58,13 +58,6 @@ const char* kOptions = "options";
 const char* kNumReSTIRInstances = "NumReSTIRInstances";
 } // namespace
 
-// TODO [BB Delete]
-//// Don't remove this. it's required for hot-reload to function properly
-// extern "C" __declspec(dllexport) const char* getProjDir()
-//{
-//     return PROJECT_DIR;
-// }
-
 extern "C" FALCOR_API_EXPORT void registerPlugin(Falcor::PluginRegistry& registry)
 {
     registry.registerClass<RenderPass, ScreenSpaceReSTIRPass>();
@@ -74,7 +67,7 @@ ScreenSpaceReSTIRPass::ScreenSpaceReSTIRPass(ref<Device> pDevice, const Properti
 {
     parseProperties(props);
     // Create a high-quality pseudorandom number generator.
-    mpSampleGenerator = SampleGenerator::create(pDevice, SAMPLE_GENERATOR_UNIFORM);
+    mpSampleGenerator = SampleGenerator::create(pDevice, SAMPLE_GENERATOR_TINY_UNIFORM); // the same as ReSTIR PT
 }
 
 void ScreenSpaceReSTIRPass::parseProperties(const Properties& props)
@@ -306,7 +299,6 @@ void ScreenSpaceReSTIRPass::finalShading(
 
     mpFinalShading->addDefine("GBUFFER_ADJUST_SHADING_NORMALS", mGBufferAdjustShadingNormals ? "1" : "0");
     // mpFinalShading->addDefine("USE_ENV_BACKGROUND", mpScene->useEnvBackground() ? "1" : "0");
-    mpFinalShading->addDefine("_USE_LEGACY_SHADING_CODE", "0");
 
     // For optional I/O resources, set 'is_valid_<name>' defines to inform the program of which ones it can access.
     // TODO: This should be moved to a more general mechanism using Slang.

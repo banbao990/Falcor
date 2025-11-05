@@ -207,14 +207,14 @@ struct GIResampling
         float4 prevClip = mul(float4(worldPosition, 1.f), prevViewProj);
         float3 prevScreen = prevClip.xyz / prevClip.w;
         float2 prevUV = prevScreen.xy * float2(0.5f, -0.5f) + 0.5f;
-        uint2 prevID = clamp(prevUV * frameDim.xy, 0, frameDim.xy - 1);
+        uint2 prevID = uint2(clamp(prevUV * frameDim.xy, 0, frameDim.xy - 1));
         uint prevIdx = toLinearIndex(prevID);
 
         // Validate temporal reprojection.
         bool isPrevValid = evalContext.isValid() && frameIndex > 0 && !forceClearReservoirs && all(prevUV > 0.f) && all(prevUV < 1.f);
         if (isPrevValid)
         {
-            uint2 prevPixel = prevUV * frameDim.xy;
+            uint2 prevPixel = uint2(prevUV * frameDim.xy);
             const uint prevPixelIndex = getPixelIndex(prevPixel);
 
             // Setup evaluation context.
@@ -383,7 +383,7 @@ struct GIResampling
             spatialReservoir.creationNormal = worldNormal;
 
             // Search and reuse neighbor samples.
-            const uint startIndex = sampleNext1D(sg) * kNeighborOffsetCount;
+            const uint startIndex = uint(sampleNext1D(sg) * kNeighborOffsetCount);
 
             for (int i = 0; i < maxIteration; i++)
             {
@@ -394,7 +394,7 @@ struct GIResampling
                 // Randomly sample a neighbor.
                 float3 randOffset = sampleNext3D(sg);
                 randOffset = randOffset * 2.f - 1.f;
-                int2 neighborID = prevID + randOffset.xy * searchRadius;
+                int2 neighborID = prevID + uint2(randOffset.xy * searchRadius);
 
                 uint2 boundary = frameDim.xy - 1;
                 neighborID.x =
@@ -410,7 +410,7 @@ struct GIResampling
                 // Read neighbor's spatial reservoir.
                 prevIdx2 = toLinearIndex(neighborID);
 
-                bool bReuseSpatialSample = (kReSTIRMode == ReSTIRMode::TemporalAndUnbiasedSpatial ? i % 2 == 1 : 0);
+                bool bReuseSpatialSample = bool(kReSTIRMode == ReSTIRMode::TemporalAndUnbiasedSpatial ? i % 2 == 1 : 0);
                 neighborReservoir = readReservoir(
                     prevReservoirs, prevIdx2, bReuseSpatialSample ? spatialSourceIndex : temporalSourceIndex, frameDim.x * frameDim.y
                 );

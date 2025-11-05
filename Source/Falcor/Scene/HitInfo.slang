@@ -376,6 +376,12 @@ struct HitInfo
         return getType() != HitType::None;
     }
 
+    // for ReSTIR
+    [mutating] void setValid()
+    {
+        data[0] = uint(HitType::Triangle) << kTypeOffset;
+    }
+
     /** Return hit type.
     */
     HitType getType()

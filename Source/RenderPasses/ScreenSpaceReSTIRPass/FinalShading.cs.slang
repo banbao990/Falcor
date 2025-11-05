@@ -89,14 +89,14 @@ struct FinalShading
 
             // Demodulate diffuse reflectance (albedo) from diffuse color.
             diffuseReflectance += bsdfProperties.diffuseReflectionAlbedo;
-            float3 diffuseFactor = diffuseReflectance <= 0.f ? 0.f : 1.f / diffuseReflectance;
+            float3 diffuseFactor = select(diffuseReflectance <= 0.f, 0.f, 1.f / diffuseReflectance);
             diffuseIllumination += diffuse * diffuseFactor;
 
             // Demodulate preintegrated specular reflectance from specular color.
             float NdotV = saturate(dot(bsdfProperties.guideNormal, sd.V));
             specularReflectance +=
                 approxSpecularIntegralGGX(bsdfProperties.specularReflectance, bsdfProperties.roughness * bsdfProperties.roughness, NdotV);
-            float3 specularFactor = specularReflectance <= 0.f ? 0.f : 1.f / specularReflectance;
+            float3 specularFactor = select(specularReflectance <= 0.f, 0.f, 1.f / specularReflectance);
             specularIllumination += specular * specularFactor;
         }
         else

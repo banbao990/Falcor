@@ -68,7 +68,7 @@ struct SurfaceData
         packed.depth = asuint(depth);
         packed.normal = encodeNormal2x16(normal);
         packed.faceNormal = encodeNormal2x16(faceNormal);
-        packed.weightsAndLobes = saturate(diffuseWeight) * 0xff;
+        packed.weightsAndLobes = uint(saturate(diffuseWeight) * 0xff);
         packed.weightsAndLobes |= uint((saturate(specularWeight) * 0xff)) << 8;
         packed.weightsAndLobes |= uint((saturate(specularRoughness) * 0xff)) << 16;
         packed.weightsAndLobes |= (lobes << 24);

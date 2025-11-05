@@ -24,11 +24,11 @@ import GIReservoir;
 #endif
 
 /** Public interface to the ReSTIR sampler.
-*/
+ */
 struct ScreenSpaceReSTIR
 {
-    static const bool kUseDI = SCREEN_SPACE_RESTIR_USE_DI;
-    static const bool kUseGI = SCREEN_SPACE_RESTIR_USE_GI;
+    static const bool kUseDI = bool(SCREEN_SPACE_RESTIR_USE_DI);
+    static const bool kUseGI = bool(SCREEN_SPACE_RESTIR_USE_GI);
     static const float kDiffuseThreshold = SCREEN_SPACE_RESTIR_GI_DIFFUSE_THRESHOLD;
 
     // Common resources.
@@ -40,7 +40,7 @@ struct ScreenSpaceReSTIR
 
     // ReSTIR GI resources.
     RWStructuredBuffer<PackedGIReservoir> initialSamples;
-    StructuredBuffer<PackedGIReservoir> prevReservoirs;    // Ping-pong buffers storing gather point samples
+    StructuredBuffer<PackedGIReservoir> prevReservoirs; // Ping-pong buffers storing gather point samples
     StructuredBuffer<PackedGIReservoir> reservoirs;
 
     // Common parameters.
@@ -80,7 +80,17 @@ struct ScreenSpaceReSTIR
         \param[in] specularWeight Specular lobe weight.
         \param[in] specularRoughness Specular roughness (linear).
     */
-    void setSurfaceData(uint2 pixel, float3 pos, float depth, float3 normal, float3 faceNormal, float diffuseWeight, float specularWeight, float specularRoughness, uint lobes = 0)
+    void setSurfaceData(
+        uint2 pixel,
+        float3 pos,
+        float depth,
+        float3 normal,
+        float3 faceNormal,
+        float diffuseWeight,
+        float specularWeight,
+        float specularRoughness,
+        uint lobes = 0
+    )
     {
         // Store pixel data.
         SurfaceData sd;
@@ -101,10 +111,7 @@ struct ScreenSpaceReSTIR
     /** Mark pixel as containing no valid shading data.
         \param[in] pixel Pixel coordinate.
     */
-    void setInvalidSurfaceData(uint2 pixel)
-    {
-        surfaceData[getPixelIndex(pixel)] = SurfaceData::createInvalid().pack();
-    }
+    void setInvalidSurfaceData(uint2 pixel) { surfaceData[getPixelIndex(pixel)] = SurfaceData::createInvalid().pack(); }
 
     /** Get the final sample for the given pixel computed using ReSTIR DI.
         \param[in] pixel Pixel coordinate.
@@ -130,7 +137,16 @@ struct ScreenSpaceReSTIR
         \param[in] normal Normal of a secondary ray's hit point.
         \param[in] radiance Radiance of a secondary ray's hit point.
     */
-    void setGIInitialSample(uint2 pixel, float3 creationPoint, float3 creationNormal, float3 position, float3 normal, float3 radiance, float srcPDF, int reservoirIndexOffset=0)
+    void setGIInitialSample(
+        uint2 pixel,
+        float3 creationPoint,
+        float3 creationNormal,
+        float3 position,
+        float3 normal,
+        float3 radiance,
+        float srcPDF,
+        int reservoirIndexOffset = 0
+    )
     {
         GIReservoir initialSample;
         initialSample.creationPoint = creationPoint;
@@ -146,7 +162,7 @@ struct ScreenSpaceReSTIR
             initialSample.creationNormal *= -1;
         }
         initialSample.radiance = radiance;
-        initialSample.avgWeight = srcPDF == 0.f ? 0.f : 1.f / srcPDF;// 1;
+        initialSample.avgWeight = srcPDF == 0.f ? 0.f : 1.f / srcPDF; // 1;
         initialSample.M = 1;
         initialSample.age = 0;
         uint sampleIndexOffset = reservoirIndexOffset;
@@ -159,12 +175,25 @@ struct ScreenSpaceReSTIR
         giReservoir.avgWeight = pHat == 0.f ? 0.f : wSum / (M * pHat);
         giReservoir.M = 1;
         giReservoir.age = 0;
-        uint sampleIndexOffset = 0;//1;
+        uint sampleIndexOffset = 0; // 1;
         uint pixelIndex = getPixelIndex(pixel);
         writeReservoir(initialSamples, pixelIndex, sampleIndexOffset, frameDim.x * frameDim.y, giReservoir);
     }
 
-    void addGISample(float3 creationPoint, float3 creationNormal, float3 position, float3 normal, float3 radiance, float targetPDF, float srcPDF, float rnd, inout float wSum, inout float pHat, inout int M, inout GIReservoir giReservoir)
+    void addGISample(
+        float3 creationPoint,
+        float3 creationNormal,
+        float3 position,
+        float3 normal,
+        float3 radiance,
+        float targetPDF,
+        float srcPDF,
+        float rnd,
+        inout float wSum,
+        inout float pHat,
+        inout int M,
+        inout GIReservoir giReservoir
+    )
     {
         GIReservoir initialSample;
         initialSample.creationPoint = creationPoint;
@@ -180,7 +209,7 @@ struct ScreenSpaceReSTIR
             initialSample.creationNormal *= -1;
         }
         initialSample.radiance = radiance;
-        initialSample.avgWeight = srcPDF == 0.f ? 0.f : 1.f / srcPDF;// 1;
+        initialSample.avgWeight = srcPDF == 0.f ? 0.f : 1.f / srcPDF; // 1;
 
         float weight = targetPDF * initialSample.avgWeight;
         wSum += weight;
@@ -200,8 +229,6 @@ struct ScreenSpaceReSTIR
         }
     }
 
-
-
     /** Get the final sample for the given pixel computed using ReSTIR GI.
         \param[in] pixel Pixel coordinate.
         \param[out] creationPoint Position of visible point.
@@ -211,7 +238,16 @@ struct ScreenSpaceReSTIR
         \param[out] radiance Radiance of a secondary ray's hit point.
         \param[out] avgWeight Sample weight.
     */
-    void getGIFinalSample(uint2 pixel, uint reservoirID, out float3 creationPoint, out float3 creationNormal, out float3 position, out float3 normal, out float3 radiance, out float avgWeight)
+    void getGIFinalSample(
+        uint2 pixel,
+        uint reservoirID,
+        out float3 creationPoint,
+        out float3 creationNormal,
+        out float3 position,
+        out float3 normal,
+        out float3 radiance,
+        out float avgWeight
+    )
     {
         uint pixelIndex = getPixelIndex(pixel);
         uint elementCount = frameDim.x * frameDim.y;

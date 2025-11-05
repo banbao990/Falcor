@@ -36,6 +36,9 @@ interface ISampleGenerator
      */
     [mutating]
     uint next();
+
+    // For ReSTIR
+    uint getCurrentSeed();
 };
 
 /**

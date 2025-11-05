@@ -69,6 +69,9 @@ interface IEmissiveLightSampler
     */
     bool sampleLight<S : ISampleGenerator>(const float3 posW, const float3 normalW, const bool upperHemisphere, inout S sg, out TriangleLightSample ls);
 
+    // ReSTIR-specific function to skip a random number
+    void skipRandomNumber<S : ISampleGenerator>(inout S sg);
+
     /** Evaluate the PDF associated with selecting an emissive triangle.
         \param[in] posW Shading point in world space.
         \param[in] normalW Normal at the shading point in world space.
