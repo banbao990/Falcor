@@ -57,7 +57,8 @@ endif()
 message(STATUS "Platform: ${FALCOR_PLATFORM}")
 
 # Check if D3D12/Vulkan are available.
-set(FALCOR_HAS_D3D12 ${FALCOR_WINDOWS})
+# set(FALCOR_HAS_D3D12 ${FALCOR_WINDOWS}) # Disable DX, so many bugs
+set(FALCOR_HAS_D3D12 OFF)
 set(FALCOR_HAS_VULKAN ON)
 
 # -----------------------------------------------------------------------------

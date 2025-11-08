@@ -588,6 +588,10 @@ target_sources(Falcor PRIVATE
     Utils/Algorithm/PrefixSum.h
     Utils/Algorithm/UnionFind.h
 
+    Utils/Print/GPUPrinting.cpp
+    Utils/Print/GPUPrintingOps.slangh
+    Utils/Print/Printing.slang
+
     Utils/Color/ColorHelpers.slang
     Utils/Color/ColorMap.slang
     Utils/Color/ColorUtils.h
@@ -970,6 +974,11 @@ if(FALCOR_USE_SYSTEM_PYTHON)
         PRIVATE
             FALCOR_PYTHON_EXECUTABLE="${Python_EXECUTABLE}"
     )
+endif()
+
+if(FALCOR_HAS_VULKAN)
+    find_package(Vulkan REQUIRED)
+    target_link_libraries(Falcor PUBLIC Vulkan::Vulkan)
 endif()
 
 target_link_libraries(Falcor

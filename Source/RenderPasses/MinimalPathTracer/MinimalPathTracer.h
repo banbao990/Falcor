@@ -30,6 +30,8 @@
 #include "RenderGraph/RenderPass.h"
 #include "Utils/Sampling/SampleGenerator.h"
 
+#include "Utils/Print/GPUPrinting.h"
+
 using namespace Falcor;
 
 /**
@@ -65,6 +67,11 @@ public:
 private:
     void parseProperties(const Properties& props);
     void prepareVars();
+
+    // Test
+    bool mTestGPUPrinting = false;
+    std::unique_ptr<GPUPrinting> mpGPUPrinting;
+    bool mShouldLoadHashedStrings = true;
 
     // Internal state
 

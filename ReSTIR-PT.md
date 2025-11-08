@@ -10,3 +10,19 @@
   + **`kUseBSDFSampling`  始终设置为 true**【删除了这个变量】
 + 代码整体没有修改逻辑，就是把一些材质相关、框架相关的代码修改了下，看上去效果没啥大问题
 
+
+
+# 其他
+
+## 测试
+
++ `UnitTest.cpp` 里面有几个 4G Buffer 操作在我的电脑上没法通过测试，将其关了
+  + vulkan-sdk-1.3.275.0
++ DX 一堆报错，直接关了【`WaveFirstLane()` 等函数】
+
+
+
+## 功能
+
++ 加入了 [GPUPrinting](https://github.com/shader-slang/slang/tree/master/examples/gpu-printing)
++ 截图导出的图片加载有问题，好像是 `Half/Float` 的设置问题；修改了下

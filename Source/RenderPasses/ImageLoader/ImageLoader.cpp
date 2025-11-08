@@ -147,7 +147,8 @@ void ImageLoader::renderUI(Gui::Widgets& widget)
         reloadImage |= openFileDialog({}, mImagePath);
     }
 
-    if (mpTex)
+    // if reloadImage = true, mpTex will be updated, just skip this frame
+    if (mpTex && !reloadImage)
     {
         if (mpTex->getMipCount() > 1)
             widget.slider("Mip Level", mMipLevel, 0u, mpTex->getMipCount() - 1);

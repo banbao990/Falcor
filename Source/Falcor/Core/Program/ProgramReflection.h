@@ -1722,6 +1722,9 @@ public:
 
     const std::vector<HashedString>& getHashedStrings() const { return mHashedStrings; }
 
+    // for gpu-printing
+    const slang::ProgramLayout* getProgramLayout() const { return mpSlangReflector; };
+
 private:
     ProgramReflection(
         ProgramVersion const* pProgramVersion,

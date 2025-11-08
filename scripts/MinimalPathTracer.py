@@ -1,5 +1,6 @@
 from falcor import *
 
+
 def render_graph_MinimalPathTracer():
     g = RenderGraph("MinimalPathTracer")
     AccumulatePass = createPass("AccumulatePass", {'enabled': True, 'precisionMode': 'Single'})
@@ -17,6 +18,10 @@ def render_graph_MinimalPathTracer():
     g.markOutput("ToneMapper.dst")
     return g
 
+
 MinimalPathTracer = render_graph_MinimalPathTracer()
-try: m.addGraph(MinimalPathTracer)
-except NameError: None
+try:
+    m.addGraph(MinimalPathTracer)
+    m.loadScene("D:/Assets/Falcor/VeachAjar/VeachAjar.pyscene")
+except NameError:
+    None

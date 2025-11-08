@@ -2,7 +2,7 @@
 
 # ReSTIR PT
 
-We ported the code from Falcor 4.4 to Falcor 8.0. See [ReSTIR-PT](./ResTIR-PT.md) for details.
+We ported the code from Falcor 4.4 to Falcor 8.0. See [ReSTIR-PT](./ReSTIR-PT.md) for details.
 
 # Falcor
 

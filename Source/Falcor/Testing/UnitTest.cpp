@@ -49,6 +49,12 @@
 #include <regex>
 #include <cstdint>
 
+#include "Core/API/NativeHandleTraits.h"
+#if FALCOR_HAS_VULKAN
+#include <vulkan/vulkan.h>
+#include <vulkan/vulkan.hpp>
+#endif
+
 namespace Falcor
 {
 namespace unittest
@@ -214,7 +220,7 @@ inline void writeXmlReport(const std::filesystem::path& path, const std::vector<
 inline TestResult runTest(const Test& test, DevicePool& devicePool)
 {
     if (!test.skipMessage.empty())
-        return {TestResult::Status::Skipped, {test.skipMessage}};
+        return {TestResult::Status::Skipped, {test.skipMessage}, test.skipMessage};
 
     TestResult result{TestResult::Status::Passed};
 
@@ -394,10 +400,33 @@ inline int32_t runTestsSerial(const RunOptions& options)
     std::vector<Test> tests = enumerateTests();
     tests = filterTests(tests, options.testSuiteFilter, options.testCaseFilter, options.tagFilter, options.deviceDesc.type);
 
+    // Filters
+    std::map<std::string, std::string> skipMaps{};
+#if FALCOR_HAS_VULKAN
+    ref<Device> pDevice = devicePool.acquireDevice(Device::Vulkan);
+    GPUUnitTestContext gpuCtx(pDevice);
+    VkPhysicalDevice vkPhysDev = gpuCtx.getDevice()->getNativeHandle(1u).as<VkPhysicalDevice>();
+    VkPhysicalDeviceMemoryProperties props;
+    vkGetPhysicalDeviceMemoryProperties(vkPhysDev, &props);
+    if (props.memoryHeaps[0].size < (uint64_t(12) << 30)) // 12G
+    {
+        skipMaps.emplace("LargeBufferReadStructuredSRV3 (Vulkan)", "RTX 3080 (12G) can not pass this 4G test");
+        skipMaps.emplace("SplitBuffer_StructuredBuffer_Large32B (Vulkan)", "RTX 3080 (12G) can not pass this 4G test");
+    }
+#endif
+
     // Split tests into suites.
     std::map<std::string, std::vector<Test>> suites;
-    for (const auto& test : tests)
+    for (auto& test : tests)
+    {
+        // skips
+        auto it = skipMaps.find(test.name);
+        if (it != skipMaps.end())
+        {
+            test.skipMessage = it->second;
+        }
         suites[test.suiteName].push_back(test);
+    }
 
     std::map<std::string, std::vector<Test>> failedTests;
     std::vector<std::pair<Test, TestResult>> report;

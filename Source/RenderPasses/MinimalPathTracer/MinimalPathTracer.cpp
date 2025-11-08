@@ -67,6 +67,8 @@ MinimalPathTracer::MinimalPathTracer(ref<Device> pDevice, const Properties& prop
 {
     parseProperties(props);
 
+    mpGPUPrinting = std::make_unique<GPUPrinting>(pDevice, 4 * 1024); // 4KB print buffer
+
     // Create a sample generator.
     mpSampleGenerator = SampleGenerator::create(mpDevice, SAMPLE_GENERATOR_UNIFORM);
     FALCOR_ASSERT(mpSampleGenerator);
@@ -158,6 +160,7 @@ void MinimalPathTracer::execute(RenderContext* pRenderContext, const RenderData&
     mTracer.pProgram->addDefine("USE_EMISSIVE_LIGHTS", mpScene->useEmissiveLights() ? "1" : "0");
     mTracer.pProgram->addDefine("USE_ENV_LIGHT", mpScene->useEnvLight() ? "1" : "0");
     mTracer.pProgram->addDefine("USE_ENV_BACKGROUND", mpScene->useEnvBackground() ? "1" : "0");
+    mTracer.pProgram->addDefine("TEST_GPU_PRINTING", mTestGPUPrinting ? "1" : "0");
 
     // For optional I/O resources, set 'is_valid_<name>' defines to inform the program of which ones it can access.
     // TODO: This should be moved to a more general mechanism using Slang.
@@ -170,10 +173,20 @@ void MinimalPathTracer::execute(RenderContext* pRenderContext, const RenderData&
         prepareVars();
     FALCOR_ASSERT(mTracer.pVars);
 
+    if (mTestGPUPrinting && mShouldLoadHashedStrings)
+    {
+        mpGPUPrinting->loadStrings(mTracer.pProgram); // load hashed strings for GPU printing
+        mShouldLoadHashedStrings = false;
+    }
+
     // Set constants.
     auto var = mTracer.pVars->getRootVar();
     var["CB"]["gFrameCount"] = mFrameCount;
     var["CB"]["gPRNGDimension"] = dict.keyExists(kRenderPassPRNGDimension) ? dict[kRenderPassPRNGDimension] : 0u;
+    if (mTestGPUPrinting)
+    {
+        mpGPUPrinting->setPrintBuffer(var);
+    }
 
     // Bind I/O buffers. These needs to be done per-frame as the buffers may change anytime.
     auto bind = [&](const ChannelDesc& desc)
@@ -195,6 +208,13 @@ void MinimalPathTracer::execute(RenderContext* pRenderContext, const RenderData&
     // Spawn the rays.
     mpScene->raytrace(pRenderContext, mTracer.pProgram.get(), mTracer.pVars, uint3(targetDim, 1));
 
+    // GPU Print
+    if (mTestGPUPrinting)
+    {
+        printf("Frame: %d\n", int(mFrameCount));
+        mpGPUPrinting->processGPUPrintCommands();
+    }
+
     mFrameCount++;
 }
 
@@ -210,6 +230,9 @@ void MinimalPathTracer::renderUI(Gui::Widgets& widget)
 
     dirty |= widget.checkbox("Use importance sampling", mUseImportanceSampling);
     widget.tooltip("Use importance sampling for materials", true);
+
+    dirty |= widget.checkbox("Test GPU printing", mTestGPUPrinting);
+    widget.tooltip("Enable test GPU printing from the ray tracing shaders.", true);
 
     // If rendering options that modify the output have changed, set flag to indicate that.
     // In execute() we will pass the flag to other passes for reset of temporal data etc.
@@ -297,6 +320,7 @@ void MinimalPathTracer::setScene(RenderContext* pRenderContext, const ref<Scene>
         }
 
         mTracer.pProgram = Program::create(mpDevice, desc, mpScene->getSceneDefines());
+        mShouldLoadHashedStrings = true;
     }
 }
 

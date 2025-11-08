@@ -18,22 +18,25 @@ outputDir = '{}/Output/{}'.format(assets_folder, sceneName)
 if not os.path.exists(outputDir):
     os.makedirs(outputDir)
 
+refImage = '{}/Refs/VeachAjar.200000.exr'.format(assets_folder)
+
 
 def render_graph_ReSTIRPT():
     g = RenderGraph("ReSTIRPTPass")
 
-    ReSTIRGIPlusPass = createPass("ReSTIRPTPass", {'samplesPerPixel': 1, 'enableTemporalReuse': False, 'maxSurfaceBounces': 10})
+    ReSTIRGIPlusPass = createPass("ReSTIRPTPass", {'samplesPerPixel': 1, 'enableTemporalReuse': False})
     g.addPass(ReSTIRGIPlusPass, "ReSTIRPTPass")
     VBufferRT = createPass("VBufferRT", {'sampleCount': 1, 'useAlphaTest': True})
     g.addPass(VBufferRT, "VBufferRT")
-    AccumulatePass = createPass("AccumulatePass", {'enabled': False})
+    AccumulatePass = createPass("AccumulatePass", {'enabled': False, 'precisionMode': 'Double'})
     g.addPass(AccumulatePass, "AccumulatePass")
     ToneMapper = createPass("ToneMapper", {'autoExposure': False, 'exposureCompensation': 0.0})
     g.addPass(ToneMapper, "ToneMapper")
     ScreenSpaceReSTIRPass = createPass("ScreenSpaceReSTIRPass")
     g.addPass(ScreenSpaceReSTIRPass, "ScreenSpaceReSTIRPass")
     ErrorMeasurePass = createPass('ErrorMeasurePass', {'IgnoreBackground': False,
-                                                       'UseLoadedReference': False  # means off
+                                                       'UseLoadedReference': False,  # means off
+                                                       'ReferenceImagePath': refImage
                                                        })
     g.addPass(ErrorMeasurePass, 'ErrorMeasurePass')
 
@@ -55,10 +58,11 @@ def render_graph_ReSTIRPT():
     return g
 
 
-graph_ReSTIRPT = render_graph_ReSTIRPT()
 try:
-    m.addGraph(graph_ReSTIRPT)
     m.resizeSwapChain(1280, 720)
+
+    graph_ReSTIRPT = render_graph_ReSTIRPT()
+    m.addGraph(graph_ReSTIRPT)
     m.loadScene("{}/{}".format(assets_folder, sceneFile))
 except NameError:
     None

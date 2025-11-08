@@ -1,5 +1,6 @@
 from falcor import *
 
+
 def render_graph_PathTracer():
     g = RenderGraph("PathTracer")
     PathTracer = createPass("PathTracer", {'samplesPerPixel': 1})
@@ -18,6 +19,10 @@ def render_graph_PathTracer():
     g.markOutput("ToneMapper.dst")
     return g
 
+
 PathTracer = render_graph_PathTracer()
-try: m.addGraph(PathTracer)
-except NameError: None
+try:
+    m.addGraph(PathTracer)
+    m.loadScene("D:/Assets/Falcor/VeachAjar/VeachAjar.pyscene")
+except NameError:
+    None

@@ -1,5 +1,5 @@
-set "mode=Release"
-@REM set "mode=Debug"
+@REM set "mode=Release"
+set "mode=Debug"
 
 set "exe=build\windows-vs2022\bin\%mode%\Mogwai.exe"
 
@@ -8,4 +8,4 @@ set "exe=build\windows-vs2022\bin\%mode%\Mogwai.exe"
 
 %exe% --script=scripts\ReSTIRPT-Static.py
 
-@REM %exe% --script=scripts\RenderRefs.py
+@REM %exe% --script=scripts\RenderRefs-RPT.py

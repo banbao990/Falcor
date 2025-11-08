@@ -64,6 +64,8 @@ import Utils.Geometry.GeometryHelpers;
 import Utils.Sampling.SampleGenerator;
 import Rendering.Lights.LightHelpers;
 
+import Utils.Print.Printing;
+
 cbuffer CB
 {
     uint gFrameCount;    // Frame count since scene was loaded.
@@ -88,6 +90,8 @@ static const bool kUseEnvLight = USE_ENV_LIGHT;
 static const bool kUseEnvBackground = USE_ENV_BACKGROUND;
 static const float3 kDefaultBackgroundColor = float3(0, 0, 0);
 static const float kRayTMax = FLT_MAX;
+
+static const bool kTestGPUPrinting = bool(TEST_GPU_PRINTING); // For test
 
 /**
  * Payload for shadow ray.
@@ -616,7 +620,17 @@ void rayGen()
     uint2 pixel = DispatchRaysIndex().xy;
     uint2 frameDim = DispatchRaysDimensions().xy;
 
+    if (kTestGPUPrinting && (pixel.x == 0 && pixel.y == 0))
+    {
+        print_reset_no_lock();
+    }
+
     float3 color = tracePath(pixel, frameDim);
+
+    if (kTestGPUPrinting && (pixel.x == 360u && pixel.y == 540u))
+    {
+        printf_("color from (%u, %u) is (%f, %f, %f)\n", pixel.x, pixel.y, color.x, color.y, color.z);
+    }
 
     gOutputColor[pixel] = float4(color, 1.f);
 }

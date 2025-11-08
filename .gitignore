@@ -35,3 +35,4 @@
 
 slangdconfig.json
 logs/
+/external/vulkan-headers
