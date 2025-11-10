@@ -4,6 +4,7 @@ target_sources(MinimalPathTracer PRIVATE
     MinimalPathTracer.cpp
     MinimalPathTracer.h
     MinimalPathTracer.rt.slang
+    PytorchSharedReadBuffer.cs.slang
 )
 
 target_copy_shaders(MinimalPathTracer RenderPasses/MinimalPathTracer)

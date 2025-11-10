@@ -16,7 +16,7 @@
 
 ## 测试
 
-+ `UnitTest.cpp` 里面有几个 4G Buffer 操作在我的电脑上没法通过测试，将其关了
++ `UnitTest.cpp` 里面有几个 4G Buffer 操作在 RTX 3080 上没法通过测试，将其关了
   + vulkan-sdk-1.3.275.0
 + DX 一堆报错，直接关了【`WaveFirstLane()` 等函数】
 
@@ -25,4 +25,6 @@
 ## 功能
 
 + 加入了 [GPUPrinting](https://github.com/shader-slang/slang/tree/master/examples/gpu-printing)
-+ 截图导出的图片加载有问题，好像是 `Half/Float` 的设置问题；修改了下
+  + 优化了下 IO
++ 截图导出的图片加载有问题，好像是 `Half/Float` 的设置问题
+  + 现在修改为不压缩

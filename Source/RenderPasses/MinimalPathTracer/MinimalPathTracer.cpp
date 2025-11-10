@@ -29,14 +29,23 @@
 #include "RenderGraph/RenderPassHelpers.h"
 #include "RenderGraph/RenderPassStandardFlags.h"
 
+static void regMinimalPathTracer(pybind11::module& m)
+{
+    pybind11::class_<MinimalPathTracer, RenderPass, ref<MinimalPathTracer>> pass(m, "MinimalPathTracer");
+
+    pass.def("update_texture_from_pytorch", &MinimalPathTracer::updateTextureFromPytorch);
+}
+
 extern "C" FALCOR_API_EXPORT void registerPlugin(Falcor::PluginRegistry& registry)
 {
     registry.registerClass<RenderPass, MinimalPathTracer>();
+    ScriptBindings::registerBinding(regMinimalPathTracer);
 }
 
 namespace
 {
 const char kShaderFile[] = "RenderPasses/MinimalPathTracer/MinimalPathTracer.rt.slang";
+const char kPytorchSharedReadShaderFile[] = "RenderPasses/MinimalPathTracer/PytorchSharedReadBuffer.cs.slang";
 
 // Ray tracing settings that affect the traversal stack size.
 // These should be set as small as possible.
@@ -215,6 +224,28 @@ void MinimalPathTracer::execute(RenderContext* pRenderContext, const RenderData&
         mpGPUPrinting->processGPUPrintCommands();
     }
 
+    // Show PyTorch interop test
+    if (mTestPytorch)
+    {
+        if (!mpPytorchSharedReadPass)
+        {
+            mpPytorchSharedReadPass = ComputePass::create(mpDevice, kPytorchSharedReadShaderFile, "main");
+        }
+        // bind I/O
+        auto varPytorch = mpPytorchSharedReadPass->getRootVar();
+        varPytorch["CB"]["dim"] = uint3(targetDim, 3u);
+        // input
+        varPytorch["bufferSrv"] = mPytorchSharedReadBuffer.buffer;
+        // output
+        const ChannelDesc& descPytorchOutput = kOutputChannels[0];
+        if (!descPytorchOutput.texname.empty())
+        {
+            varPytorch[descPytorchOutput.texname] = renderData.getTexture(kOutputChannels[0].name);
+        }
+        // execute
+        mpPytorchSharedReadPass->execute(pRenderContext, targetDim.x, targetDim.y);
+    }
+
     mFrameCount++;
 }
 
@@ -233,6 +264,12 @@ void MinimalPathTracer::renderUI(Gui::Widgets& widget)
 
     dirty |= widget.checkbox("Test GPU printing", mTestGPUPrinting);
     widget.tooltip("Enable test GPU printing from the ray tracing shaders.", true);
+
+    widget.text("Test PyTorch interop: " + std::to_string(mTestPytorch));
+    widget.tooltip("Enable test PyTorch interop (copy a texture from PyTorch to Falcor).", true);
+
+    widget.checkbox("Synchronize PyTorch read", mPytorchSync);
+    widget.tooltip("If enabled, the PyTorch to Falcor copy will be synchronized (slower).", true);
 
     // If rendering options that modify the output have changed, set flag to indicate that.
     // In execute() we will pass the flag to other passes for reset of temporal data etc.
@@ -340,4 +377,74 @@ void MinimalPathTracer::prepareVars()
     // Bind utility classes into shared data.
     auto var = mTracer.pVars->getRootVar();
     mpSampleGenerator->bindShaderData(var);
+}
+
+void MinimalPathTracer::updateTextureFromPytorch(PyTorchTensor data, const uint3 dim)
+{
+    // Pytorch owns the memory for the tensor that is passed in.
+    // We copy it into a shared CUDA/DX buffer and run a compute pass
+    // The caller is responsible for synchronizing so that the tensor is not modified while accessed here.
+
+    RenderContext* pRenderContext = mpDevice->getRenderContext();
+
+    // Verify that the data is a valid Torch tensor.
+    if (!data.is_valid() || data.dtype() != pybind11::dtype<float>() || data.device_type() != pybind11::device::cuda::value)
+    {
+        logWarning("Expected CUDA float tensor");
+        return;
+    }
+
+    if (data.ndim() != 3 || data.shape(0) != dim.x || data.shape(1) != dim.y || data.shape(2) != dim.z)
+    {
+        logWarning("Unexpected tensor dimensions (dim {}, expected dim {})", uint3(data.shape(0), data.shape(1), data.shape(2)), dim);
+        return;
+    }
+
+    // Note: For dim == 1, the stride is undefined as we always multiply it by
+    // the index 0. Different versions of pytorch seem to define the stride
+    // differently. Here, we replace any undefined stride with zeros to make
+    // the check work for different pytorch versions.
+    const uint3 stride = {
+        dim[0] > 1 ? data.stride(0) : 0,
+        dim[1] > 1 ? data.stride(1) : 0,
+        dim[2] > 1 ? data.stride(2) : 0,
+    };
+    const uint3 expectedStride = {
+        dim[0] > 1 ? dim[1] * dim[2] : 0,
+        dim[1] > 1 ? dim[2] : 0,
+        dim[2] > 1 ? 1 : 0,
+    };
+    if (any(stride != expectedStride))
+    {
+        logWarning("Unexpected tensor layout (stride {}, expected stride {})", stride, expectedStride);
+        return;
+    }
+
+    // Create shared CUDA/DX buffer for accessing the data.
+    const size_t elemCount = (size_t)dim.x * dim.y * dim.z;
+    const size_t byteSize = elemCount * sizeof(float);
+    FALCOR_CHECK(byteSize <= std::numeric_limits<uint32_t>::max(), "Buffer is too large.");
+
+    if (mPytorchSharedReadBuffer.buffer == nullptr || mPytorchSharedReadBuffer.buffer->getSize() < byteSize)
+    {
+        // Note it is ok to free the buffer here without syncing as the buffer is not in use between iterations.
+        // We sync below after copying data into it and after the compute pass has finished, we don't access it anymore.
+        logInfo("Reallocating shared CUDA/DX buffer to size {} bytes", byteSize);
+        mPytorchSharedReadBuffer.free();
+        mPytorchSharedReadBuffer = createInteropBuffer(mpDevice, byteSize);
+    }
+
+    // Copy to shared CUDA/DX buffer for access from compute pass.
+    CUdeviceptr srcPtr = (CUdeviceptr)data.data();
+    cuda_utils::memcpyDeviceToDevice((void*)mPytorchSharedReadBuffer.devicePtr, (const void*)srcPtr, byteSize);
+
+    mTestPytorch = true;
+
+    if (mPytorchSync)
+    {
+        // Wait for CUDA to finish the copy.
+        pRenderContext->waitForCuda();
+    }
+
+    return;
 }

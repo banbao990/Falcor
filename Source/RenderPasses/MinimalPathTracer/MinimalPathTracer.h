@@ -31,6 +31,13 @@
 #include "Utils/Sampling/SampleGenerator.h"
 
 #include "Utils/Print/GPUPrinting.h"
+#include "Utils/Scripting/ndarray.h"
+
+#if !FALCOR_HAS_CUDA
+#error "MinimalPathTracer requires CUDA support."
+#endif
+
+#include "Utils/CudaUtils.h"
 
 using namespace Falcor;
 
@@ -49,6 +56,8 @@ class MinimalPathTracer : public RenderPass
 public:
     FALCOR_PLUGIN_CLASS(MinimalPathTracer, "MinimalPathTracer", "Minimal path tracer.");
 
+    using PyTorchTensor = pybind11::ndarray<pybind11::pytorch, float>;
+
     static ref<MinimalPathTracer> create(ref<Device> pDevice, const Properties& props)
     {
         return make_ref<MinimalPathTracer>(pDevice, props);
@@ -64,6 +73,8 @@ public:
     virtual bool onMouseEvent(const MouseEvent& mouseEvent) override { return false; }
     virtual bool onKeyEvent(const KeyboardEvent& keyEvent) override { return false; }
 
+    void updateTextureFromPytorch(PyTorchTensor data, const uint3 dim);
+
 private:
     void parseProperties(const Properties& props);
     void prepareVars();
@@ -72,6 +83,12 @@ private:
     bool mTestGPUPrinting = false;
     std::unique_ptr<GPUPrinting> mpGPUPrinting;
     bool mShouldLoadHashedStrings = true;
+
+    bool mTestPytorch = false;
+    bool mPytorchSync = true;
+    InteropBuffer mPytorchSharedReadBuffer;
+    /// Shared CUDA/Falcor buffer for passing data from PyTorch to Falcor asynchronously.
+    ref<ComputePass> mpPytorchSharedReadPass;
 
     // Internal state
 
